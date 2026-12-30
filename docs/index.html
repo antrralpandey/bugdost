@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BugDost by Antrral — QA Study Agent</title>
+<meta name="description" content="BugDost — a QA study agent by Antrral Pandey. Chatbot jawab deta hai, agent kaam bhi karta hai. Live demo runs in your browser; real Strands Agents + MCP code is on GitHub.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0;
+         display:flex; justify-content:center; padding:24px 12px; }
+  .card { width:100%; max-width:720px; background:#1e293b; border-radius:16px;
+          padding:24px; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:#94a3b8; font-size:14px; margin-bottom:14px; line-height:1.5; }
+  .badge { display:inline-block; background:#f59e0b; color:#111827; font-size:12px;
+           font-weight:700; padding:2px 8px; border-radius:999px; }
+  .note { background:#0f172a; border:1px solid #334155; border-radius:10px;
+          padding:10px 12px; font-size:13px; color:#cbd5e1; margin-bottom:16px; line-height:1.5; }
+  #chat { display:flex; flex-direction:column; gap:12px; min-height:220px; margin-bottom:16px; }
+  .msg { padding:12px 14px; border-radius:12px; white-space:pre-wrap; line-height:1.5; font-size:15px; word-wrap:break-word; }
+  .user { background:#2563eb; align-self:flex-end; max-width:85%; }
+  .bot  { background:#334155; align-self:flex-start; max-width:92%; }
+  .plan { background:#422006; border:1px solid #f59e0b; align-self:flex-start; max-width:92%; font-size:14px; }
+  .cite { color:#fbbf24; font-size:12px; margin-top:8px; }
+  .row { display:flex; gap:8px; }
+  input { flex:1; padding:12px; border-radius:10px; border:1px solid #475569;
+          background:#0f172a; color:#e2e8f0; font-size:15px; min-width:0; }
+  button { padding:12px 18px; border:0; border-radius:10px; background:#f59e0b;
+           color:#111827; font-weight:700; cursor:pointer; }
+  .examples button { background:#334155; color:#e2e8f0; font-weight:400;
+                     font-size:13px; padding:7px 10px; margin:0 6px 8px 0; }
+  footer { margin-top:18px; padding-top:14px; border-top:1px solid #334155;
+           font-size:13px; color:#94a3b8; line-height:1.7; }
+  footer a { color:#fbbf24; text-decoration:none; }
+  footer a:hover { text-decoration:underline; }
+</style>
+</head>
+<body>
+<div class="card">
+  <span class="badge">BugDost · by Antrral Pandey · AWS Student AI Bootcamp</span>
+  <h1>BugDost 🐞</h1>
+  <div class="sub"><b>“Chatbot jawab deta hai, agent kaam bhi karta hai.”</b><br>
+    Mera QA study agent — notes search, severity/priority, defect report, quiz aur study plan,
+    5 tools ke saath.</div>
+  <div class="note">⚡ <b>Live demo:</b> ye version browser me rule-based planner se chalta hai,
+    taaki tool-calling ka flow dikhe — koi server ya AWS bill nahi.
+    Asli agent (Strands Agents SDK + mera apna MCP server) ka code GitHub repo me hai.</div>
+
+  <div class="examples">
+    <button onclick="ask(this.textContent)">Regression testing samjhao, quiz banao aur 3 din ka plan do</button>
+    <button onclick="ask(this.textContent)">Login page blank aa raha hai, severity batao</button>
+    <button onclick="ask(this.textContent)">Feature freeze samjhao aur quiz banao</button>
+    <button onclick="ask(this.textContent)">Payment page crash ho raha hai, defect report banao</button>
+  </div>
+
+  <div id="chat"></div>
+  <div class="row">
+    <input id="q" placeholder="BugDost ko kuch kaam bolo…" onkeydown="if(event.key==='Enter')ask()">
+    <button onclick="ask()">Run</button>
+  </div>
+
+  <footer>
+    Built by <b>Antrral Pandey</b> · AI &amp; Machine Learning, Indrashil University<br>
+    💻 Code: <a href="https://github.com/antrralpandey/bugdost" target="_blank" rel="noopener">github.com/antrralpandey/bugdost</a><br>
+    🌐 Portfolio: <a href="https://antrralpandey.netlify.app/" target="_blank" rel="noopener">antrralpandey.netlify.app</a>
+  </footer>
+</div>
+<script>
+
+// ---- BugDost core logic: faithful JS port of tools.py + demo.py planner ----
+const CHUNKS = [{"source": "aws-bedrock-rag.md", "text": "Retrieval-Augmented Generation (RAG) connects a foundation model to your own data. When a user asks a question, the system first retrieves the most relevant chunks from a knowledge base, then gives those chunks to the model as context, so the answer is grounded in your documents instead of only the model's training data."}, {"source": "aws-bedrock-rag.md", "text": "Amazon Bedrock Knowledge Bases is a managed AWS service for RAG. You point it at a data source such as an Amazon S3 bucket containing PDFs, text, or markdown files. Bedrock splits the documents into chunks, creates embeddings with an embedding model such as Amazon Titan Text Embeddings, and stores the vectors in a vector store such as Amazon OpenSearch Serverless."}, {"source": "aws-bedrock-rag.md", "text": "After the knowledge base is created, you must sync the data source so Bedrock ingests the documents. When documents change, sync again so answers use the latest content."}, {"source": "aws-bedrock-rag.md", "text": "To ask questions, an application calls the Bedrock Agent Runtime RetrieveAndGenerate API with the knowledge base ID and a foundation model. The response contains a generated answer plus citations showing which source chunks were used. Citations are important because they let users verify the answer."}, {"source": "aws-bedrock-rag.md", "text": "Model access must be enabled in the AWS account and region before a foundation model can be used. Some AWS resources used by a knowledge base can create cost, so students should check pricing, set a billing alert, and delete test resources after learning."}, {"source": "manual-qa-basics.md", "text": "A defect is a difference between expected result and actual result. A good defect report contains a clear summary, steps to reproduce, expected result, actual result, severity, priority, environment, and proof such as a screenshot."}, {"source": "manual-qa-basics.md", "text": "Severity means how badly a defect affects the application or user. Priority means how urgently the team should fix it. A spelling mistake on the home page can be low severity but high priority if it is customer-facing."}, {"source": "manual-qa-basics.md", "text": "A test case contains a test case ID, title, preconditions, test steps, test data, expected result, and actual result. Test cases should be clear enough that another tester can execute them without asking questions."}, {"source": "manual-qa-basics.md", "text": "Regression testing means re-testing existing features after a change to confirm the change did not break old functionality. Smoke testing is a quick check that the main features of a new build work before detailed testing starts."}, {"source": "manual-qa-basics.md", "text": "In the software release process, code moves from development to test environment, then to staging or pre-production, and finally to production where real users use it. Feature freeze means no new features are added after a point; only bug fixes are allowed so the release can stabilize."}, {"source": "studyshare-notes.md", "text": "StudyShare is a study-resource website where students can find semester-wise study material such as PDFs and notes. A RAG AI assistant can help students ask questions from uploaded notes instead of searching every PDF manually."}, {"source": "studyshare-notes.md", "text": "For example, a student can ask: \"What is regression testing?\" The assistant retrieves the relevant chunk from QA notes and answers with a citation to the source document. If the answer is not present in the notes, the assistant should clearly say it does not know instead of inventing an answer."}, {"source": "studyshare-notes.md", "text": "Good future features for StudyShare are shareable URLs for every resource, search with subject and semester filters, and an AI assistant that answers only from verified study material."}];
+const STOPWORDS = new Set(["a","an","the","is","are","what","how","why","when","where",
+  "do","does","in","on","of","to","for","and","or","with","me","my","i","you","it",
+  "this","that","kya","hai","hota","kaise","kyu","batao","samjhao","banao","mujhe"]);
+
+function countOccurrences(text, word) {
+  let count = 0, idx = 0;
+  while ((idx = text.indexOf(word, idx)) !== -1) { count++; idx += word.length; }
+  return count;
+}
+
+function search_my_notes(question) {
+  const words = (question.toLowerCase().match(/[a-z0-9]+/g) || [])
+    .filter(w => !STOPWORDS.has(w) && w.length > 1);
+  const scored = [];
+  for (const chunk of CHUNKS) {
+    const text = chunk.text.toLowerCase();
+    const score = words.reduce((sum, w) => sum + countOccurrences(text, w), 0);
+    if (score) scored.push([score, chunk]);
+  }
+  if (scored.length === 0) {
+    return "Notes me is topic par kuch nahi mila. Pehle notes add karo, phir BugDost usi se jawab dega.";
+  }
+  scored.sort((a, b) => b[0] - a[0]);
+  const best = scored[0][1];
+  return best.text + "\n\n(Source: " + best.source + ")";
+}
+
+function severity_priority_helper(issue) {
+  const text = issue.toLowerCase();
+  let severity, priority, reason;
+  if (["crash","data loss","payment","login nahi","cannot login","blank","white screen"].some(w => text.includes(w))) {
+    severity = "Critical/High"; priority = "P1 - turant fix";
+    reason = "User ka main kaam ruk raha hai, isliye impact bada hai.";
+  } else if (["slow","galat result","wrong","error","broken","kaam nahi"].some(w => text.includes(w))) {
+    severity = "Medium"; priority = "P2 - is sprint me fix";
+    reason = "Feature chal raha hai lekin result/experience kharab hai.";
+  } else if (["spelling","color","alignment","spacing","typo","ui"].some(w => text.includes(w))) {
+    severity = "Low"; priority = "P3 - jab time mile";
+    reason = "Dikhne me chhoti problem hai, kaam nahi ruk raha. Lekin home page par ho toh priority badha sakte ho.";
+  } else {
+    severity = "Medium (confirm karna padega)"; priority = "P2/P3";
+    reason = "Pehle ye check karo: kitne users affected hain aur workaround hai ya nahi.";
+  }
+  return "Issue: " + issue + "\nSeverity: " + severity + "\nPriority: " + priority + "\nReason: " + reason;
+}
+
+function defect_report_writer(title, steps, expected, actual) {
+  const sevLines = severity_priority_helper(title).split("\n");
+  return "Defect Report\n-------------\n" +
+    "Summary: " + title + "\n" +
+    "Module: (yaha module ka naam likho, jaise Login / Home Page)\n" +
+    "Status: New\n\n" +
+    "Steps to Reproduce:\n" + steps + "\n\n" +
+    "Expected Result: " + expected + "\n" +
+    "Actual Result: " + actual + "\n\n" +
+    "Severity/Priority: " + sevLines[1] + " / " + sevLines[2] + "\n" +
+    "Environment: (browser + device + URL likho)\n" +
+    "Proof: (screenshot/video attach karo)\n\n" +
+    "Note from Antrral: Report aisi likho ki developer bina puche bug reproduce kar le.";
+}
+
+function quiz_banao(topic, questions = 3) {
+  const notes = search_my_notes(topic);
+  if (notes.startsWith("Notes me")) return notes;
+  const templates = [
+    "Q1. " + topic + " kya hota hai? Apne words me 2 line me samjhao.",
+    "Q2. " + topic + " ka ek real example do jo tumne khud test kiya ho.",
+    "Q3. Interview me agar puchein '" + topic + " kyun important hai?' toh kya bologe?",
+    "Q4. " + topic + " me beginners sabse common galti kya karte hain?",
+    "Q5. " + topic + " ko ek line me define karo."
+  ];
+  const picked = templates.slice(0, Math.max(1, Math.min(questions, templates.length)));
+  return topic + " Quiz (notes se banaya gaya)\n\n" + picked.join("\n") +
+         "\n\n--- Revision ke liye notes ---\n" + notes;
+}
+
+function study_plan_banao(topic, days = 3) {
+  days = Math.max(1, Math.min(days, 7));
+  const steps = [
+    "Day 1: " + topic + " ka concept notes se samjho, apne words me 5 line likho.",
+    "Day 2: " + topic + " ko ek real website/app par khud try karo, jo mila wo note karo.",
+    "Day 3: " + topic + " par quiz do aur interview ke liye 1-minute answer practice karo.",
+    "Day 4: " + topic + " ke 2 defect/test-case examples khud likho.",
+    "Day 5: Kisi dost ko " + topic + " samjhao - samjha paye toh concept pakka.",
+    "Day 6: " + topic + " ke common interview questions ki list banao.",
+    "Day 7: Full revision + apne notes update karo."
+  ];
+  return topic + " - " + days + " din ka plan\n\n" + steps.slice(0, days).join("\n");
+}
+
+function titleCase(s) {
+  return s.replace(/\w\S*/g, w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+}
+
+// Rule-based planner ported from demo.py: returns plan + tool-call steps.
+function planAndRun(request) {
+  const text = request.toLowerCase();
+  const steps = [];
+  const topicMatch = text.match(/(regression testing|smoke testing|severity|priority|feature freeze|bedrock|knowledge bases|rag|defect|test case|studyshare)/);
+  const topic = topicMatch ? titleCase(topicMatch[1]) : request;
+  const daysMatch = text.match(/(\d+)\s*(din|day)/);
+  const days = daysMatch ? parseInt(daysMatch[1], 10) : 3;
+
+  if (["severity","priority","bug","crash","blank","error"].some(w => text.includes(w))) {
+    steps.push({tool: "severity_priority_helper", output: severity_priority_helper(request)});
+  }
+  if (["samjhao","kya hai","what is","explain","batao"].some(w => text.includes(w))) {
+    steps.push({tool: "search_my_notes", output: search_my_notes(request)});
+  }
+  if (text.includes("quiz")) {
+    steps.push({tool: "quiz_banao", output: quiz_banao(topic)});
+  }
+  if (["plan","din ka","study"].some(w => text.includes(w))) {
+    steps.push({tool: "study_plan_banao", output: study_plan_banao(topic, days)});
+  }
+  if (text.includes("report")) {
+    steps.push({tool: "defect_report_writer", output: defect_report_writer(
+      request,
+      "1. Page kholo\n2. Wahi action karo jisme problem aayi",
+      "Feature sahi kaam kare",
+      "Problem dikhai di (details yaha likho)"
+    )});
+  }
+  if (steps.length === 0) {
+    steps.push({tool: "search_my_notes", output: search_my_notes(request)});
+  }
+  return {
+    plan: "BugDost ka plan: " + steps.length + " tool(s) use honge -> " +
+          steps.map(s => s.tool).join(", "),
+    steps: steps,
+    done: "Ho gaya. Yehi kaam real mode me Strands agent khud decide karke karta hai (agent.py)."
+  };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { search_my_notes, severity_priority_helper, defect_report_writer,
+                     quiz_banao, study_plan_banao, planAndRun, CHUNKS };
+}
+
+
+// ---- UI ----
+if (typeof document !== "undefined") {
+  const chat = document.getElementById('chat');
+  function add(text, cls) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = text;
+    chat.appendChild(d);
+    d.scrollIntoView({behavior:'smooth'});
+  }
+  window.ask = function(preset) {
+    const input = document.getElementById('q');
+    const request = (preset || input.value).trim();
+    if (!request) return;
+    input.value = '';
+    add(request, 'user');
+    const result = planAndRun(request);
+    add('🧠 ' + result.plan, 'plan');
+    result.steps.forEach((step, i) => {
+      add('--- Step ' + (i + 1) + ': tool call -> ' + step.tool + ' ---\n' + step.output, 'bot');
+    });
+    add(result.done, 'bot');
+  };
+  add('Hello! Main BugDost hu — tumhara QA study agent. Kuch kaam bolo, main tools use karke kar dunga. Upar ke examples try karo.', 'bot');
+}
+
+</script>
+</body>
+</html>
