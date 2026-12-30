@@ -1,0 +1,4 @@
+# Local demo (demo.py) aur tests ke liye kuch install nahi karna.
+# Real agent mode (agent.py) aur MCP server (mcp_server.py) ke liye:
+strands-agents
+mcp
